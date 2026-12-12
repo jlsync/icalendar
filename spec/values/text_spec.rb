@@ -17,6 +17,11 @@ describe Icalendar::Values::Text do
 
       expect(text.value_ical).to eq "a\rb\r\\nc\\nd"
     end
+
+    it 'handles adjacent punctuation, CRLF and a trailing carriage return' do
+      text = described_class.new("a,;\r\n\nb\r")
+      expect(text.value_ical).to eq "a\\,\\;\\n\\nb\r"
+    end
   end
 
   describe 'unescapes in initializer' do
@@ -121,6 +126,36 @@ describe Icalendar::Values::Text do
 
   describe 'escapes parameter text properly' do
     subject { described_class.new escaped, {'param' => param_value} }
+
+    context 'with indexed iteration overridden on one array' do
+      let(:param_value) do
+        items = ['private']
+        def items.each_with_index
+          yield 'public', 0
+        end
+        items
+      end
+
+      it 'uses the overridden values' do
+        expect(subject.params_ical).to eq ';PARAM=public'
+      end
+    end
+
+    context 'with an array subclass that customizes indexed iteration' do
+      let(:param_value) do
+        Class.new(Array) do
+          def each_with_index
+            yield 'a,b', 0
+            yield 'c', 1
+          end
+        end.new
+      end
+
+      it 'respects the custom iteration order and quoting' do
+        expect(subject.params_ical).to eq ';PARAM="a,b",c'
+      end
+    end
+
     context 'single value, no special characters' do
       let(:param_value) { 'HelloWorld' }
       it 'does not wrap param in double quotes' do

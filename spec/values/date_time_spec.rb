@@ -12,6 +12,38 @@ describe Icalendar::Values::DateTime do
   if defined? ActiveSupport
 
     context 'with ActiveSupport' do
+      it 'renders a UTC timestamp with fractional seconds using the original precision' do
+        stamp = described_class.new(Time.utc(2024, 2, 29, 23, 59, 59, 999_999), 'tzid' => 'UTC')
+        expect(stamp.send(:utc_format_value)).to equal stamp.value.time
+        expect(stamp.value_ical).to eq '20240229T235959Z'
+      end
+
+      it 'keeps the adapter conversion for a Julian leap day' do
+        stamp = described_class.new(::DateTime.new(1500, 2, 29), 'tzid' => 'UTC')
+        expect(stamp.value_ical).to eq stamp.value.strftime(described_class::UTC_FORMAT)
+      end
+
+      it 'does not expose a custom formatter on the wrapped DateTime' do
+        date = ::DateTime.new(2024, 2, 29)
+        def date.strftime(format)
+          'custom'
+        end
+        stamp = described_class.new(date, 'tzid' => 'UTC')
+        expect(stamp.value_ical).to eq '20240229T000000Z'
+      end
+
+      it 'honours a formatter overridden on the UTC adapter after rendering' do
+        expect(subject.value_ical).to eq value
+        subject.value.define_singleton_method(:strftime) { |format| "custom #{format}" }
+        expect(subject.value_ical).to eq "custom #{described_class::UTC_FORMAT}"
+      end
+
+      it 'uses the current delegate when the original UTC adapter has been replaced' do
+        expect(subject.value_ical).to eq value
+        subject.__setobj__(::DateTime.new(2024, 2, 29, 1, 2, 3))
+        expect(subject.value_ical).to eq '20240229T010203Z'
+      end
+
       it 'parses a string to an ActiveSupport::TimeWithZone instance' do
         expect(subject.value).to be_a_kind_of ActiveSupport::TimeWithZone
         expect(subject.value_ical).to eq value

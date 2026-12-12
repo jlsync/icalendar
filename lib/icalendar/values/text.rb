@@ -18,7 +18,7 @@ module Icalendar
         super value, params, context
       end
 
-      VALUE_ICAL_ESCAPE_REGEX = /\\|;|,|\r?\n/.freeze
+      VALUE_ICAL_ESCAPE_REGEX = /[\\;,\n]|\r\n/.freeze
       VALUE_ICAL_ESCAPES = {
         "\\" => "\\\\",
         ";" => "\\;",

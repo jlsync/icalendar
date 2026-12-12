@@ -35,7 +35,7 @@ module Icalendar
 
       def value_ical
         if tz_utc
-          value.strftime UTC_FORMAT
+          utc_format_value.strftime UTC_FORMAT
         else
           value.strftime FORMAT
         end
@@ -57,6 +57,23 @@ module Icalendar
       end
 
       private
+
+      def utc_format_value
+        timestamp = value
+        # ActiveSupport normally converts to a local Time for strftime. For
+        # our UTC adapter the DateTime already has all the fields we emit.
+        return timestamp unless defined?(Helpers::ActiveSupportTimeWithZoneAdapter) &&
+                                timestamp.equal?(@offset_value) &&
+                                timestamp.instance_of?(Helpers::ActiveSupportTimeWithZoneAdapter) &&
+                                timestamp.utc_offset == 0 &&
+                                timestamp.method(:strftime).owner == ::ActiveSupport::TimeWithZone
+
+        local = timestamp.time
+        return timestamp unless local.instance_of?(::DateTime) && local.gregorian? && local.utc?
+        return timestamp unless local.method(:strftime).owner == ::DateTime
+
+        local
+      end
 
       def parse_date_time(value)
         len = value.bytesize

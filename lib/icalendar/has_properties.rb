@@ -15,7 +15,7 @@ module Icalendar
     end
 
     def initialize(...)
-      @custom_properties = Hash.new
+      @custom_properties = {}
       super
     end
 

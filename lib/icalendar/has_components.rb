@@ -22,7 +22,7 @@ module Icalendar
     end
 
     def initialize(...)
-      @custom_components = Hash.new
+      @custom_components = {}
       super
     end
 

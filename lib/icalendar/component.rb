@@ -102,6 +102,12 @@ module Icalendar
         return fold_ascii(long_line, indent)
       end
 
+      # The original scan skips leading marks and raises on invalid UTF-8.
+      if long_line.encoding == Encoding::UTF_8 && long_line.valid_encoding? && !long_line.match?(/\A\p{M}/u)
+        result = fold_utf8(long_line, indent)
+        return result if result
+      end
+
       max_line_length = Icalendar::MAX_LINE_LENGTH
       indent_bytesize = indent.bytesize
       size = long_line.bytesize
@@ -123,6 +129,33 @@ module Icalendar
       end
 
       folded
+    end
+
+    def fold_utf8(line, indent)
+      size = line.bytesize
+      limit = Icalendar::MAX_LINE_LENGTH
+      continuation = limit - indent.bytesize
+      return if continuation <= 0
+
+      folded = String.new(
+        capacity: size + (size / continuation + 1) * (2 + indent.bytesize),
+        encoding: line.encoding
+      )
+      offset = 0
+      while limit < size
+        # Skip UTF-8 continuation bytes. If the next character is a mark,
+        # move its base to the next line too, just as the scan does.
+        loop do
+          limit -= 1 while (line.getbyte(limit) & 0xc0) == 0x80
+          return if limit == offset # Let the scan handle an oversized group.
+          break unless line.byteindex(/\G\p{M}/u, limit)
+          limit -= 1
+        end
+        folded << line.byteslice(offset, limit - offset) << "\r\n" << indent
+        offset = limit
+        limit += continuation
+      end
+      folded << line.byteslice(offset, size - offset)
     end
 
     def fold_ascii(long_line, indent)

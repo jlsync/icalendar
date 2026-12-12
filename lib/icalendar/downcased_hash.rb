@@ -6,7 +6,7 @@ module Icalendar
   class DowncasedHash
 
     def initialize(base)
-      @obj = Hash.new
+      @obj = {}
       return if base.empty?
 
       base.each do |key, value|

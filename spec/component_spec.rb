@@ -29,6 +29,47 @@ describe Icalendar::Component do
       expect(unfolded(ical)).to include "X-LONG:#{content}\r\n"
     end
 
+    it 'keeps a base and successive marks together at both fold boundaries' do
+      group = "猫\u0301\u20dd"
+      first = 'a' * 72
+      second = group + 'b' * 60
+      line = first + second + group + '!'
+
+      expect(component.send(:ical_fold, line)).to eq [first, second, group + '!'].join("\r\n ")
+    end
+
+    it 'backs up inside a four-byte character and accounts for a multibyte indent' do
+      first = 'a' * 73
+      second = '🙂' + 'b' * 69
+      expect(component.send(:ical_fold, first + second + 'c', 'é')).to eq "#{first}\r\né#{second}\r\néc"
+    end
+
+    it 'preserves the original scan for leading marks and groups larger than a line' do
+      group = 'e' + "\u0301" * 40
+      expect(component.send(:ical_fold, "\u0301" + 'a' * 76)).to eq "#{'a' * 75}\r\n a"
+      expect(component.send(:ical_fold, "x#{group}y")).to eq "x\r\n #{group}\r\n y"
+    end
+
+    it 'still rejects invalid UTF-8 on long lines' do
+      expect { component.send(:ical_fold, 'x' * 75 + "\xff") }.to raise_error(ArgumentError, /invalid byte sequence/)
+    end
+
+    it 'agrees with the character scan across UTF-8 boundaries and custom indents' do
+      reference = described_class.new 'reference'
+      allow(reference).to receive(:fold_utf8).and_return(nil)
+      random = Random.new(5545)
+      characters = ["a", "é", "猫", "🙂", "\u0301", "\u20dd", "\u{1D165}"]
+      ['', ' ', 'é', ' ' * 75].each do |indent|
+        (70..78).each do |prefix|
+          line = 'a' * prefix + Array.new(100) { characters.sample(random: random) }.join
+          expected = reference.send(:ical_fold, line, indent)
+          actual = component.send(:ical_fold, line, indent)
+          expect(actual).to eq expected
+          expect(actual.encoding).to eq expected.encoding
+        end
+      end
+    end
+
     it 'handles the 75-octet folding boundary' do
       [73, 74].each do |content_length|
         component = described_class.new 'test'

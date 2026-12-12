@@ -78,7 +78,15 @@ module Icalendar
     def append_param_ical(buf, name, param_value)
       name_str = name.to_s
       buf << (name_str.include?('_') ? name_str.tr('_', '-').upcase : name_str.upcase) << '='
-      if param_value.is_a? ::Array
+      # Even a plain array can have its own each_with_index implementation.
+      if param_value.instance_of?(::Array) && param_value.method(:each_with_index).owner == ::Enumerable
+        first = true
+        param_value.each do |v|
+          buf << ',' unless first
+          first = false
+          append_escaped_param_value(buf, v)
+        end
+      elsif param_value.is_a? ::Array
         param_value.each_with_index do |v, idx|
           buf << ',' if idx > 0
           append_escaped_param_value(buf, v)
